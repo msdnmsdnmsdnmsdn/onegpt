@@ -12,8 +12,19 @@ jobs:
     steps:
       - name: Probe drive ids
         run: |
+          mkdir -p out
+          : > out/result.txt
           for id in 1wH_ztij8rCKLWEG0FW7eyPA1d_rmJx97 1wHztij8rCKLWEG0FW7eyPA1drmJx97 1wH_ztij8rCKLWEGOFW7eyPA1d_rmJx97; do
             code=$(curl -s -L -o /tmp/dl.bin -w "%{http_code} %{content_type} %{size_download}" "https://drive.google.com/uc?export=download&id=$id")
-            echo "== $id -> $code"
-            head -c 400 /tmp/dl.bin | strings | head -5
+            echo "== $id -> $code" >> out/result.txt
+            head -c 400 /tmp/dl.bin | strings | head -5 >> out/result.txt
           done
+      - name: Zip
+        run: |
+          cd out
+          zip -r ../probe-result.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe-result
+          path: probe-result.zip
+          if-no-files-found: error
