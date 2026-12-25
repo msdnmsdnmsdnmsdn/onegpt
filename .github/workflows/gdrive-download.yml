@@ -12,12 +12,11 @@ jobs:
     steps:
       - name: Install gdown
         run: pip install -q -U gdown
-      - name: Download Google Drive folder
+      - name: Download Corehub 852_0 PATCHED
         run: |
           mkdir -p out
-          gdown --folder "https://drive.google.com/drive/folders/10GwpXmk-ik68HCXLaMtOvwHoGDt9fFSo" -O out/
-          find out -maxdepth 3 | head -100
-          du -sh out
+          gdown "https://drive.google.com/uc?id=1wH_ztij8rCKLWEG0FW7eyPA1d_rmJx97" -O out/
+          ls -la out
       - name: Zip
         run: |
           cd out
