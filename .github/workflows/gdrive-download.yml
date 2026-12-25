@@ -10,14 +10,14 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe drive ids
+      - name: Probe links
         run: |
           mkdir -p out
           : > out/result.txt
-          for id in 1wH_ztij8rCKLWEG0FW7eyPA1d_rmJx97 1wHztij8rCKLWEG0FW7eyPA1drmJx97 1wH_ztij8rCKLWEGOFW7eyPA1d_rmJx97; do
-            code=$(curl -s -L -o /tmp/dl.bin -w "%{http_code} %{content_type} %{size_download}" "https://drive.google.com/uc?export=download&id=$id")
-            echo "== $id -> $code" >> out/result.txt
-            head -c 400 /tmp/dl.bin | strings | head -5 >> out/result.txt
+          for u in "https://drive.google.com/drive/folders/10GwpXmk-ik68HCXLaMtOvwHoGDt9fFSo" "https://drive.google.com/uc?export=download&id=1i_a8f_vfOL_EAPGU0wa-Tb_F76p3cTiA" "https://drive.google.com/uc?export=download&id=1wH_ztij8rCKLWEG0FW7eyPA1d_rmJx97"; do
+            code=$(curl -s -L -o /tmp/dl.bin -w "%{http_code} %{content_type} %{size_download}" "$u")
+            echo "== $u -> $code" >> out/result.txt
+            head -c 300 /tmp/dl.bin | strings | head -3 >> out/result.txt
           done
       - name: Zip
         run: |
