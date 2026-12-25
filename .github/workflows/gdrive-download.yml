@@ -10,14 +10,16 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe links
+      - name: Probe known good file from public folder
         run: |
           mkdir -p out
           : > out/result.txt
-          for u in "https://drive.google.com/drive/folders/10GwpXmk-ik68HCXLaMtOvwHoGDt9fFSo" "https://drive.google.com/uc?export=download&id=1i_a8f_vfOL_EAPGU0wa-Tb_F76p3cTiA" "https://drive.google.com/uc?export=download&id=1wH_ztij8rCKLWEG0FW7eyPA1d_rmJx97"; do
-            code=$(curl -s -L -o /tmp/dl.bin -w "%{http_code} %{content_type} %{size_download}" "$u")
-            echo "== $u -> $code" >> out/result.txt
-            head -c 300 /tmp/dl.bin | strings | head -3 >> out/result.txt
+          curl -s -L "https://drive.google.com/drive/folders/10GwpXmk-ik68HCXLaMtOvwHoGDt9fFSo" -o /tmp/folder.html
+          grep -oE 'data-id="[A-Za-z0-9_-]{20,}"' /tmp/folder.html | cut -d'"' -f2 | sort -u | head -5 > out/ids.txt
+          cat out/ids.txt >> out/result.txt
+          for id in $(cat out/ids.txt); do
+            code=$(curl -s -L -o /tmp/dl.bin -w "%{http_code} %{content_type} %{size_download}" "https://drive.google.com/uc?export=download&id=$id")
+            echo "== $id -> $code" >> out/result.txt
           done
       - name: Zip
         run: |
