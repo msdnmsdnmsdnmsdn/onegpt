@@ -7,22 +7,14 @@ on:
   workflow_dispatch:
 
 jobs:
-  download:
+  probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Install gdown
-        run: pip install -q -U gdown
-      - name: Download Corehub 852_0 PATCHED
+      - name: Probe drive ids
         run: |
-          mkdir -p out
-          gdown "https://drive.google.com/uc?id=1wH_ztij8rCKLWEG0FW7eyPA1d_rmJx97" -O out/
-          ls -la out
-      - name: Zip
-        run: |
-          cd out
-          zip -r ../gdrive-folder.zip .
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gdrive-folder
-          path: gdrive-folder.zip
-          if-no-files-found: error
+          for id in 1wH_ztij8rCKLWEG0FW7eyPA1d_rmJx97 1wH_ztij8rCKLWEGOFW7eyPA1d_rmJx97 1wHztij8rCKLWEG0FW7eyPA1drmJx97 1wH-ztij8rCKLWEG0FW7eyPA1d-rmJx97; do
+            code=$(curl -s -o /tmp/p.html -L -w "%{http_code}" "https://drive.google.com/file/d/$id/view")
+            echo "== $id -> $code"
+            grep -o "<title>[^<]*" /tmp/p.html | head -1
+            grep -o "You need access\|Request access\|Sign in\|Page not found\|Address invalid" /tmp/p.html | sort -u | head -3
+          done
