@@ -11,16 +11,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Install gdown
-        run: pip install -q gdown
+        run: pip install -q -U gdown
       - name: Download Google Drive folder
         run: |
           mkdir -p out
-          gdown --folder "https://drive.google.com/drive/folders/10GwpXmk-ik68HCXLaMtOvwHoGDt9fFSo" -O out/ --remaining-ok
+          gdown --folder "https://drive.google.com/drive/folders/10GwpXmk-ik68HCXLaMtOvwHoGDt9fFSo" -O out/
           find out -maxdepth 3 | head -100
           du -sh out
       - name: Zip
         run: |
-          cd out && zip -r ../gdrive-folder.zip .
+          cd out
+          zip -r ../gdrive-folder.zip .
       - uses: actions/upload-artifact@v4
         with:
           name: gdrive-folder
