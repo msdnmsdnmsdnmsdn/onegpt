@@ -12,9 +12,8 @@ jobs:
     steps:
       - name: Probe drive ids
         run: |
-          for id in 1wH_ztij8rCKLWEG0FW7eyPA1d_rmJx97 1wH_ztij8rCKLWEGOFW7eyPA1d_rmJx97 1wHztij8rCKLWEG0FW7eyPA1drmJx97 1wH-ztij8rCKLWEG0FW7eyPA1d-rmJx97; do
-            code=$(curl -s -o /tmp/p.html -L -w "%{http_code}" "https://drive.google.com/file/d/$id/view")
+          for id in 1wH_ztij8rCKLWEG0FW7eyPA1d_rmJx97 1wHztij8rCKLWEG0FW7eyPA1drmJx97 1wH_ztij8rCKLWEGOFW7eyPA1d_rmJx97; do
+            code=$(curl -s -L -o /tmp/dl.bin -w "%{http_code} %{content_type} %{size_download}" "https://drive.google.com/uc?export=download&id=$id")
             echo "== $id -> $code"
-            grep -o "<title>[^<]*" /tmp/p.html | head -1
-            grep -o "You need access\|Request access\|Sign in\|Page not found\|Address invalid" /tmp/p.html | sort -u | head -3
+            head -c 400 /tmp/dl.bin | strings | head -5
           done
