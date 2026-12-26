@@ -39,3 +39,13 @@ bash install.sh          # 一键装依赖（wine/wine32 + 32 位运行库）+ �
 - `README.md` — 详细说明（含 Proton 步骤、已知限制）
 
 说明：本目录取代之前未上传完整的 `portal_2_852_0/` 分卷（那是未打包的原始 zip）。
+
+## 在 Ubuntu 24.04+ / 25.10（wine 10.0）上安装
+
+这些系统的 apt 把 `libasound2`、`libgnutls30`、`libv4l-0` 改名成了 `*t64`。
+本目录的 `install.sh` 是已修好的版本（自动挑 `*t64` 或原名），直接用它覆盖
+`Portal2_2009_Beta/install.sh` 后再执行 `bash install.sh` 即可：
+
+```bash
+cp install.sh Portal2_2009_Beta/install.sh
+```
