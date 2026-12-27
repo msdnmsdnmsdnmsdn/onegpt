@@ -91,8 +91,9 @@ jobs:
             echo "合并后可用 7-Zip 直接解压。"
           } > release_notes.md
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
-              --title "Portal 2 (3916, Jul 28 2009)" --notes-file release_notes.md
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+              -f name="Portal 2 (3916, Jul 28 2009)" \
+              -F body=@release_notes.md >/dev/null
           else
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
               --title "Portal 2 (3916, Jul 28 2009)" --notes-file release_notes.md
