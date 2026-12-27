@@ -1,0 +1,25 @@
+name: probe-hl2
+
+on:
+  push:
+    paths:
+      - ".github/workflows/probe-hl2.yml"
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe connectivity to hl2-beta.ru
+        run: |
+          echo "== DNS =="
+          getent ahosts hl2-beta.ru || true
+          echo "== IPv4 =="
+          curl -4 -v --max-time 25 -o /tmp/page4.html -w "http=%{http_code} ip=%{remote_ip} size=%{size_download}\n" "https://hl2-beta.ru/index.php?action=downloads;sa=downfile&id=355" || true
+          head -c 300 /tmp/page4.html 2>/dev/null || true
+          echo
+          echo "== IPv6 =="
+          curl -6 -v --max-time 15 -o /tmp/page6.html -w "http=%{http_code} ip=%{remote_ip} size=%{size_download}\n" "https://hl2-beta.ru/" || true
+          echo "== default (no -4) =="
+          curl -v --max-time 25 -o /dev/null -w "http=%{http_code} ip=%{remote_ip}\n" "https://hl2-beta.ru/" || true
