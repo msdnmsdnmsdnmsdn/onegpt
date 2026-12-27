@@ -11,15 +11,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Probe connectivity to hl2-beta.ru
+      - name: Probe hl2-beta.ru download endpoint
         run: |
-          echo "== DNS =="
-          getent ahosts hl2-beta.ru || true
-          echo "== IPv4 =="
-          curl -4 -v --max-time 25 -o /tmp/page4.html -w "http=%{http_code} ip=%{remote_ip} size=%{size_download}\n" "https://hl2-beta.ru/index.php?action=downloads;sa=downfile&id=355" || true
-          head -c 300 /tmp/page4.html 2>/dev/null || true
+          set -x
+          echo "== 1) direct source page (IPv4) =="
+          curl -4 -sS --max-time 30 -D /tmp/h1.txt -o /tmp/p1.html -w "code=%{http_code} ip=%{remote_ip} time=%{time_total} size=%{size_download}\n" "https://hl2-beta.ru/index.php?action=downloads;sa=downfile&id=355"
+          cat /tmp/h1.txt || true
+          head -c 300 /tmp/p1.html || true
           echo
-          echo "== IPv6 =="
-          curl -6 -v --max-time 15 -o /tmp/page6.html -w "http=%{http_code} ip=%{remote_ip} size=%{size_download}\n" "https://hl2-beta.ru/" || true
-          echo "== default (no -4) =="
-          curl -v --max-time 25 -o /dev/null -w "http=%{http_code} ip=%{remote_ip}\n" "https://hl2-beta.ru/" || true
+          BPC=$(grep -oE 'bpc=[0-9a-f]+' /tmp/p1.html | head -1)
+          echo "BPC=$BPC"
+          echo "== 2) source with cookie =="
+          curl -4 -sS --max-time 30 -D /tmp/h2.txt -o /tmp/p2.html -H "Cookie: $BPC" -H "User-Agent: Mozilla/5.0" -e "https://hl2-beta.ru/index.php?action=downloads" -w "code=%{http_code} time=%{time_total} size=%{size_download} redirect=%{redirect_url}\n" "https://hl2-beta.ru/index.php?action=downloads;sa=downfile&id=355"
+          cat /tmp/h2.txt || true
+          LOC=$(grep -i '^location:' /tmp/h2.txt | tr -d '\r' | awk '{print $2}')
+          echo "LOC=$LOC"
+          echo "== 3) range request on final url with cookie =="
+          curl -4 -sS --max-time 90 --speed-time 25 --speed-limit 512 -r 0-1048575 -H "Cookie: $BPC" -H "User-Agent: Mozilla/5.0" -e "https://hl2-beta.ru/index.php?action=downloads;sa=downfile&id=355" -D /tmp/h3.txt -o /tmp/r3.bin -w "code=%{http_code} ip=%{remote_ip} ttfb=%{time_starttransfer} total=%{time_total} speed=%{speed_download} size=%{size_download}\n" "$LOC" || echo "curl failed rc=$?"
+          cat /tmp/h3.txt || true
+          ls -la /tmp/r3.bin || true
+          xxd -l 16 /tmp/r3.bin || true
