@@ -30,6 +30,7 @@ jobs:
       ASSET_NAME: Portal_2_3916_Jul_28_2009.7z
       EXPECTED_SIZE: "2467743900"
       EXPECTED_MD5: "a35ce8b42de73afa20df1c83c7216d6d"
+      PART_SIZE: "900M"
     steps:
       - name: Fetch downloader script
         run: |
@@ -57,40 +58,52 @@ jobs:
           echo "md5=$MD5"
           test "$MD5" = "$EXPECTED_MD5"
 
-      - name: Split into <2 GiB parts and checksum
+      - name: Split into <1 GiB parts and checksum
         run: |
+          rm -rf dist
           mkdir -p dist
           sha256sum "staging/$ASSET_NAME" | tee dist/SHA256SUMS.txt
-          split -b 1900M -d -a 2 "staging/$ASSET_NAME" "dist/$ASSET_NAME.part"
+          split -b "$PART_SIZE" -d -a 2 "staging/$ASSET_NAME" "dist/$ASSET_NAME.part"
           rm -f "staging/$ASSET_NAME" "staging/$ASSET_NAME.state"
           ls -lh dist
 
-      - name: Create GitHub Release and upload assets
+      - name: Create/update GitHub Release and upload assets with retry
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -uo pipefail
+          {
+            echo "Portal 2 (build 3916, Jul 28, 2009) 原版资源包"
+            echo ""
+            echo "- 来源: https://hl2-beta.ru/index.php?action=downloads;sa=downfile&id=355"
+            echo "- 原始文件: \`$ASSET_NAME\` ($EXPECTED_SIZE 字节)"
+            echo "- 校验: MD5 \`$EXPECTED_MD5\`，SHA256 见 SHA256SUMS.txt"
+            echo "- 因 GitHub Release 单文件上限为 2 GiB（且大文件上传易失败），已分割为 900 MiB 分卷上传。"
+            echo ""
+            echo "合并方式（Linux/macOS）："
+            echo '```bash'
+            echo "cat $ASSET_NAME.part* > $ASSET_NAME"
+            echo '```'
+            echo "合并方式（Windows 命令行）："
+            echo '```bat'
+            echo "copy /b $(ls dist/$ASSET_NAME.part* | xargs -n1 basename | paste -sd+ -) $ASSET_NAME"
+            echo '```'
+            echo "合并后可用 7-Zip 直接解压。"
+          } > release_notes.md
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "Portal 2 (3916, Jul 28 2009)" --notes-file release_notes.md
           else
-            {
-              echo "Portal 2 (build 3916, Jul 28, 2009) 原版资源包"
-              echo ""
-              echo "- 来源: https://hl2-beta.ru/index.php?action=downloads;sa=downfile&id=355"
-              echo "- 原始文件: \`$ASSET_NAME\` ($EXPECTED_SIZE 字节)"
-              echo "- 校验: MD5 \`$EXPECTED_MD5\`，SHA256 见 SHA256SUMS.txt"
-              echo "- 因 GitHub Release 单文件上限为 2 GiB，已分割为 1900 MiB 分卷上传。"
-              echo ""
-              echo "合并方式："
-              echo '```bash'
-              echo "cat $ASSET_NAME.part* > $ASSET_NAME"
-              echo '```'
-              echo "Windows 命令行："
-              echo '```bat'
-              echo "copy /b $ASSET_NAME.part00+$ASSET_NAME.part01 $ASSET_NAME"
-              echo '```'
-              echo "合并后可用 7-Zip 直接解压。"
-            } > release_notes.md
-            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
-              --title "Portal 2 (3916, Jul 28 2009)" \
-              --notes-file release_notes.md
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "Portal 2 (3916, Jul 28 2009)" --notes-file release_notes.md
           fi
+          for f in dist/*; do
+            ok=0
+            for i in 1 2 3 4 5 6; do
+              if gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY" --clobber; then ok=1; break; fi
+              echo "::warning::上传失败，第 $i 次重试: $f"
+              sleep $((i * 10))
+            done
+            if [ "$ok" != "1" ]; then echo "上传最终失败: $f"; exit 1; fi
+          done
+          echo "全部资产已上传"
