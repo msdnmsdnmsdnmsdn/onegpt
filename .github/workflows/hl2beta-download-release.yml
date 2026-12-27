@@ -26,7 +26,7 @@ jobs:
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 360
     env:
-      TAG: ${{ inputs.tag || 'portal2-3916-jul28-2009' }}
+      TAG: ${{ github.event.inputs.tag }}
       ASSET_NAME: Portal_2_3916_Jul_28_2009.7z
       EXPECTED_SIZE: "2467743900"
       EXPECTED_MD5: "a35ce8b42de73afa20df1c83c7216d6d"
@@ -72,6 +72,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
+          TAG="${TAG:-portal2-3916-jul28-2009}"
+          echo "release tag: $TAG"
           {
             echo "Portal 2 (build 3916, Jul 28, 2009) 原版资源包"
             echo ""
