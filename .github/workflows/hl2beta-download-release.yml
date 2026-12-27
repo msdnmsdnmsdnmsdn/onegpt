@@ -1,0 +1,86 @@
+name: hl2beta-download-release
+
+on:
+  push:
+    paths:
+      - ".github/workflows/hl2beta-download-release.yml"
+      - "scripts/download_hl2beta.py"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag"
+        required: false
+        default: "portal2-3916-jul28-2009"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hl2beta-download-release
+  cancel-in-progress: false
+
+jobs:
+  download-and-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      TAG: ${{ inputs.tag || 'portal2-3916-jul28-2009' }}
+      ASSET_NAME: Portal_2_3916_Jul_28_2009.7z
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          python3 -m pip install --quiet requests
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq p7zip-full
+
+      - name: Download from hl2-beta.ru
+        run: |
+          mkdir -p staging
+          python3 scripts/download_hl2beta.py "staging/$ASSET_NAME"
+
+      - name: Verify archive
+        run: |
+          SIZE=$(stat -c%s "staging/$ASSET_NAME")
+          echo "size=$SIZE"
+          test "$SIZE" -eq 2467743900
+          7z t "staging/$ASSET_NAME" | tail -5
+
+      - name: Split into <2 GiB parts and checksum
+        run: |
+          mkdir -p dist
+          sha256sum "staging/$ASSET_NAME" | tee dist/SHA256SUMS.txt
+          split -b 1900M -d -a 2 "staging/$ASSET_NAME" "dist/$ASSET_NAME.part"
+          rm -f "staging/$ASSET_NAME" "staging/$ASSET_NAME.state"
+          ls -lh dist
+
+      - name: Create GitHub Release and upload assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            {
+              echo "Portal 2 (build 3916, Jul 28, 2009) 原版资源包"
+              echo ""
+              echo "- 来源: https://hl2-beta.ru/index.php?action=downloads;sa=downfile&id=355"
+              echo "- 原始文件: \`$ASSET_NAME\` (2,467,743,900 字节)"
+              echo "- 因 GitHub Release 单文件上限为 2 GiB，已分割为 1900 MiB 分卷上传。"
+              echo ""
+              echo "合并方式："
+              echo '```bash'
+              echo "cat $ASSET_NAME.part* > $ASSET_NAME"
+              echo '```'
+              echo "Windows 命令行："
+              echo '```bat'
+              echo "copy /b $ASSET_NAME.part00+$ASSET_NAME.part01 $ASSET_NAME"
+              echo '```'
+              echo "合并后可用 7-Zip 直接解压，校验值见 SHA256SUMS.txt。"
+            } > release_notes.md
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
+              --title "Portal 2 (3916, Jul 28 2009)" \
+              --notes-file release_notes.md
+          fi
