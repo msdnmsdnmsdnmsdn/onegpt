@@ -21,20 +21,24 @@ concurrency:
 
 jobs:
   download-and-release:
-    runs-on: ubuntu-latest
+    # 使用仓库自托管 runner（网络直连 hl2-beta.ru 实测 ~20 MB/s），
+    # GitHub 托管 runner 访问该站会被限速/超时。
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 360
     env:
       TAG: ${{ inputs.tag || 'portal2-3916-jul28-2009' }}
       ASSET_NAME: Portal_2_3916_Jul_28_2009.7z
+      EXPECTED_SIZE: "2467743900"
+      EXPECTED_MD5: "a35ce8b42de73afa20df1c83c7216d6d"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install dependencies
+      - name: Check dependencies
         run: |
-          python3 -m pip install --quiet requests
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq p7zip-full
+          python3 --version
+          python3 -c "import requests" 2>/dev/null || python3 -m pip install --quiet requests
+          command -v gh && gh --version | head -1
 
       - name: Download from hl2-beta.ru
         run: |
@@ -45,8 +49,10 @@ jobs:
         run: |
           SIZE=$(stat -c%s "staging/$ASSET_NAME")
           echo "size=$SIZE"
-          test "$SIZE" -eq 2467743900
-          7z t "staging/$ASSET_NAME" | tail -5
+          test "$SIZE" -eq "$EXPECTED_SIZE"
+          MD5=$(md5sum "staging/$ASSET_NAME" | awk '{print $1}')
+          echo "md5=$MD5"
+          test "$MD5" = "$EXPECTED_MD5"
 
       - name: Split into <2 GiB parts and checksum
         run: |
@@ -67,7 +73,8 @@ jobs:
               echo "Portal 2 (build 3916, Jul 28, 2009) 原版资源包"
               echo ""
               echo "- 来源: https://hl2-beta.ru/index.php?action=downloads;sa=downfile&id=355"
-              echo "- 原始文件: \`$ASSET_NAME\` (2,467,743,900 字节)"
+              echo "- 原始文件: \`$ASSET_NAME\` ($EXPECTED_SIZE 字节)"
+              echo "- 校验: MD5 \`$EXPECTED_MD5\`，SHA256 见 SHA256SUMS.txt"
               echo "- 因 GitHub Release 单文件上限为 2 GiB，已分割为 1900 MiB 分卷上传。"
               echo ""
               echo "合并方式："
@@ -78,7 +85,7 @@ jobs:
               echo '```bat'
               echo "copy /b $ASSET_NAME.part00+$ASSET_NAME.part01 $ASSET_NAME"
               echo '```'
-              echo "合并后可用 7-Zip 直接解压，校验值见 SHA256SUMS.txt。"
+              echo "合并后可用 7-Zip 直接解压。"
             } > release_notes.md
             gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
               --title "Portal 2 (3916, Jul 28 2009)" \
