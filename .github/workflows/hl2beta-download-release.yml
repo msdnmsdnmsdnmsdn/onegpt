@@ -30,7 +30,7 @@ jobs:
       ASSET_NAME: Portal_2_3916_Jul_28_2009.7z
       EXPECTED_SIZE: "2467743900"
       EXPECTED_MD5: "a35ce8b42de73afa20df1c83c7216d6d"
-      PART_SIZE: "900M"
+      PART_SIZE: "500M"
     steps:
       - name: Fetch downloader script
         run: |
@@ -80,7 +80,7 @@ jobs:
             echo "- 来源: https://hl2-beta.ru/index.php?action=downloads;sa=downfile&id=355"
             echo "- 原始文件: \`$ASSET_NAME\` ($EXPECTED_SIZE 字节)"
             echo "- 校验: MD5 \`$EXPECTED_MD5\`，SHA256 见 SHA256SUMS.txt"
-            echo "- 因 GitHub Release 单文件上限为 2 GiB（且大文件上传易失败），已分割为 900 MiB 分卷上传。"
+            echo "- 因 GitHub Release 单文件上限为 2 GiB（且大文件上传易失败），已分割为 500 MiB 分卷上传。"
             echo ""
             echo "合并方式（Linux/macOS）："
             echo '```bash'
