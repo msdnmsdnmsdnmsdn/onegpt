@@ -7,11 +7,17 @@
 """
 import os
 import re
+import socket
 import sys
 import time
 import threading
 import queue
+import urllib3.util.connection as _urllib3_conn
 import requests
+
+# GitHub Actions 运行器不支持 IPv6：hl2-beta.ru 同时有 AAAA 记录，
+# urllib3 会尝试 IPv6 导致 "Network is unreachable"，这里强制只用 IPv4。
+_urllib3_conn.allowed_gai_family = lambda: socket.AF_INET
 
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -135,7 +141,16 @@ def main():
         print("全部完成", flush=True)
         return
 
-    get_session()
+    for attempt in range(MAX_RETRY):
+        try:
+            get_session()
+            break
+        except Exception as e:  # noqa: BLE001
+            print(f"初始化会话失败 (第 {attempt + 1} 次): {e!r}", flush=True)
+            time.sleep(min(2 ** attempt, 15))
+    else:
+        print("无法建立下载会话，退出", flush=True)
+        sys.exit(4)
     progress = {"bytes": len(done_set) * CHUNK, "failed": []}
     t0 = time.time()
     start_bytes = progress["bytes"]
