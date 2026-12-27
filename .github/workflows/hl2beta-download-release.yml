@@ -31,8 +31,11 @@ jobs:
       EXPECTED_SIZE: "2467743900"
       EXPECTED_MD5: "a35ce8b42de73afa20df1c83c7216d6d"
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Fetch downloader script
+        run: |
+          curl -fsSL --retry 3 -o download_hl2beta.py \
+            "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/scripts/download_hl2beta.py"
+          head -5 download_hl2beta.py
 
       - name: Check dependencies
         run: |
@@ -43,7 +46,7 @@ jobs:
       - name: Download from hl2-beta.ru
         run: |
           mkdir -p staging
-          python3 scripts/download_hl2beta.py "staging/$ASSET_NAME"
+          python3 download_hl2beta.py "staging/$ASSET_NAME"
 
       - name: Verify archive
         run: |
